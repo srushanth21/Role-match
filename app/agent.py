@@ -1,10 +1,12 @@
 import json
+import logging
 from typing import Optional
 from google.genai import types
 from app.db import call_with_retry, get_db_conn, get_genai_client
 from app.search import search_jobs
 from app.schemas import AgentResponse
 
+logger = logging.getLogger(__name__)
 CHAT_MODEL = "gemini-3.5-flash-lite"
 
 SYSTEM_PROMPT = """You are RoleMatch, an AI career agent helping students and early-career engineers find tech internships and new-grad roles.
@@ -218,6 +220,37 @@ def _execute_tool(fn_name: str, fn_args: dict, session_id: str, user_profile: di
     return {"error": f"Unknown tool: {fn_name}"}, user_profile, None
 
 
+def extract_retrieved_job_ids(retrieved_context: list[dict]) -> set[int]:
+    """Collect valid job IDs returned by retrieval tools during the current turn."""
+    job_ids: set[int] = set()
+    for entry in retrieved_context:
+        results = entry.get("results")
+        if isinstance(results, list):
+            for row in results:
+                if isinstance(row, dict) and "id" in row:
+                    job_ids.add(int(row["id"]))
+        elif isinstance(results, dict) and "id" in results and "error" not in results:
+            job_ids.add(int(results["id"]))
+    return job_ids
+
+
+def filter_grounded_recommendations(
+    structured_output: AgentResponse,
+    retrieved_context: list[dict],
+) -> tuple[AgentResponse, int]:
+    """Drop any recommendation whose job_id was not retrieved during this turn."""
+    allowed_ids = extract_retrieved_job_ids(retrieved_context)
+    grounded = [rec for rec in structured_output.recommendations if rec.job_id in allowed_ids]
+    dropped_count = len(structured_output.recommendations) - len(grounded)
+    if dropped_count > 0:
+        logger.warning(
+            "Dropped %d ungrounded recommendation(s) not present in retrieved tool results.",
+            dropped_count,
+        )
+        return structured_output.model_copy(update={"recommendations": grounded}), dropped_count
+    return structured_output, 0
+
+
 # --- Main Agent Runner ---
 
 def run_agent_turn(user_message: str, session_id: Optional[str] = None) -> dict:
@@ -305,6 +338,7 @@ def run_agent_turn(user_message: str, session_id: Optional[str] = None) -> dict:
         raise RuntimeError("Model returned empty structured output response.")
 
     structured_output = AgentResponse.model_validate_json(final_resp.text)
+    structured_output, _ = filter_grounded_recommendations(structured_output, retrieved_context)
     save_message(session_id, "assistant", structured_output.reply, tool_calls=tool_calls_made)
 
     return {
