@@ -1,0 +1,20 @@
+{
+  "retrieval": {
+    "vector_only": {
+      "hit_at_5": 96.0,
+      "precision_at_5": 75.2,
+      "mrr_at_5": 0.96
+    },
+    "hybrid": {
+      "hit_at_5": 96.0,
+      "precision_at_5": 64.8,
+      "mrr_at_5": 0.96
+    }
+  },
+  "agent": {
+    "structured_output_validity": 60.0,
+    "tool_call_accuracy": 60.0,
+    "zero_hallucination_id_rate": 60.0,
+    "avg_judge_score": 5.0
+  }
+}
