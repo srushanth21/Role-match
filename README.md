@@ -18,9 +18,10 @@ RoleMatch remembers user preferences across turns, queries a live PostgreSQL job
   2. Dense vector similarity via `pgvector` HNSW cosine index (`gemini-embedding-001`, 768 dims).
   3. Weighted full-text search (`TSVECTOR` generated column + GIN index, length-normalized `ts_rank` over OR-expanded `plainto_tsquery` terms).
   4. Weighted Reciprocal Rank Fusion (`k=60`) with a bounded skill-overlap tie-breaker (`DEFAULT_SKILL_BOOST_WEIGHT = 0.003`).
-- **Strict Structured Outputs** (`app/schemas.py`): Synthesizes final responses with Gemini JSON schema enforcement and validates via Pydantic (`AgentResponse` / `RecommendedJob`).
+- **Strict Structured Outputs & Grounding Guard** (`app/schemas.py`, `app/agent.py`): Synthesizes final responses with Gemini JSON schema enforcement, validates via Pydantic (`AgentResponse` / `RecommendedJob`), and programmatically strips any recommendation whose `job_id` was not retrieved by a tool during the current turn (`filter_grounded_recommendations()`).
+- **Direct REST Endpoints** (`app/main.py`): Exposes `POST /search` (direct hybrid/vector search without an LLM call) and `GET /jobs/{job_id}` alongside `POST /chat`, `GET /sessions/{session_id}`, and `GET /health`.
 - **Retry Resilience** (`app/db.py`): Shared exponential backoff helper (`call_with_retry`) for transient Gemini `429` / `5xx` errors.
-- **Automated Evaluation Harness** (`evals/run_evals.py`): Benchmarks 25 retrieval queries (`vector_only` vs `hybrid`) and 10 end-to-end agent queries with Pydantic validity, tool-call accuracy, DB-ID grounding, and LLM-as-a-Judge scoring.
+- **Automated Evaluation Harness** (`evals/run_evals.py`, `evals/test_cases.json`): Loads 25 retrieval queries (`vector_only` vs `hybrid`) and 10 end-to-end agent queries from JSON, tracking Hit@5, Precision@5, MRR@5, Pydantic validity, tool-call accuracy, DB-ID grounding, and LLM-as-a-Judge scoring.
 
 ---
 
@@ -47,14 +48,15 @@ Role match/
 ├── app/
 │   ├── agent.py          # Multi-turn Gemini agent, tool dispatch, memory helpers
 │   ├── db.py             # Postgres/pgvector connection, embeddings, retry helper
-│   ├── main.py           # FastAPI routes (/health, /chat, /sessions/{session_id})
+│   ├── main.py           # FastAPI routes (/health, /search, /jobs/{id}, /chat, /sessions/{id})
 │   ├── schemas.py        # Pydantic request/response & structured output schemas
 │   └── search.py         # Hybrid search (HNSW + FTS + RRF + skill-overlap boost)
 ├── db/
 │   └── schema.sql        # Tables, generated tsvector, HNSW/GIN/B-tree indexes
 ├── evals/
 │   ├── results.json      # Latest saved evaluation output
-│   └── run_evals.py      # Retrieval (25) & Agent E2E (10) evaluation harness
+│   ├── run_evals.py      # Retrieval & Agent E2E evaluation CLI runner
+│   └── test_cases.json   # 25 retrieval + 10 agent evaluation cases
 ├── scripts/
 │   └── ingest_jobs.py    # Generates & embeds 500 synthetic job postings
 ├── tests/
@@ -131,6 +133,28 @@ Interactive OpenAPI docs are available at `http://127.0.0.1:8000/docs`.
 
 ```bash
 curl http://127.0.0.1:8000/health
+```
+
+### Direct Hybrid Search (No LLM Call)
+
+```bash
+curl -X POST http://127.0.0.1:8000/search \
+  -H "Content-Type: application/json" \
+  -d '{
+    "query": "LLM agent tool use Python pgvector",
+    "work_mode": "remote",
+    "role_type": "internship",
+    "min_stipend": 50000,
+    "user_skills": ["Python", "FastAPI", "pgvector"],
+    "limit": 5,
+    "mode": "hybrid"
+  }'
+```
+
+### Fetch Job Details
+
+```bash
+curl http://127.0.0.1:8000/jobs/1
 ```
 
 ### Chat (New Session)

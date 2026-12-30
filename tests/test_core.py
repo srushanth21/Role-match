@@ -1,8 +1,11 @@
+import json
 import sys
 import types
 import unittest
 from decimal import Decimal
+from pathlib import Path
 from unittest.mock import MagicMock, patch
+from pydantic import ValidationError
 
 
 def _ensure_optional_stubs():
@@ -224,6 +227,60 @@ class TestRetryAndSchemas(unittest.TestCase):
         }
         parsed = schemas.AgentResponse.model_validate(payload)
         self.assertEqual(parsed.recommendations[0].external_id, "JOB-0012")
+
+    def test_search_request_validation_bounds(self):
+        valid = schemas.SearchRequest(query="LLM backend", work_mode="remote", limit=10)
+        self.assertEqual(valid.mode, "hybrid")
+        with self.assertRaises(ValidationError):
+            schemas.SearchRequest(query="", limit=5)
+        with self.assertRaises(ValidationError):
+            schemas.SearchRequest(query="LLM", limit=100)
+        with self.assertRaises(ValidationError):
+            schemas.SearchRequest(query="LLM", work_mode="invalid")
+
+
+class TestGroundingGuardAndEvalSuite(unittest.TestCase):
+    def test_extract_retrieved_job_ids_handles_list_dict_and_error(self):
+        context = [
+            {"tool": "search_jobs", "results": [{"id": 10}, {"id": 22}]},
+            {"tool": "get_job_details", "results": {"id": 35, "title": "Backend Engineer"}},
+            {"tool": "get_job_details", "results": {"error": "Job ID 99 not found."}},
+        ]
+        self.assertEqual(agent.extract_retrieved_job_ids(context), {10, 22, 35})
+
+    def test_filter_grounded_recommendations_drops_hallucinated_ids(self):
+        rec_valid = schemas.RecommendedJob(
+            job_id=10,
+            external_id="JOB-0010",
+            title="AI / LLM Engineer Intern",
+            company="Elip",
+            location="Remote",
+            work_mode="remote",
+            min_stipend=60000,
+            match_reasons=["Matches Python and pgvector."],
+        )
+        rec_hallucinated = rec_valid.model_copy(update={"job_id": 999, "external_id": "JOB-0999"})
+        output = schemas.AgentResponse(
+            reply="Here are matching roles.",
+            recommendations=[rec_valid, rec_hallucinated],
+        )
+        context = [{"tool": "search_jobs", "results": [{"id": 10}]}]
+
+        filtered, dropped = agent.filter_grounded_recommendations(output, context)
+        self.assertEqual(dropped, 1)
+        self.assertEqual([r.job_id for r in filtered.recommendations], [10])
+
+    def test_eval_test_cases_json_is_valid_and_populated(self):
+        cases_path = Path("evals/test_cases.json")
+        data = json.loads(cases_path.read_text(encoding="utf-8"))
+        self.assertEqual(len(data["retrieval_cases"]), 25)
+        self.assertEqual(len(data["agent_cases"]), 10)
+        for case in data["retrieval_cases"]:
+            self.assertIn("query", case)
+            self.assertIn("expected_role", case)
+        for case in data["agent_cases"]:
+            self.assertIn("message", case)
+            self.assertIn("expected_tools", case)
 
 
 if __name__ == "__main__":
