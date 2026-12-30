@@ -9,48 +9,16 @@ from app.db import call_with_retry, get_db_conn, get_genai_client
 from app.search import DEFAULT_SKILL_BOOST_WEIGHT, search_jobs
 from app.agent import run_agent_turn, CHAT_MODEL
 
-# 25 Retrieval Test Cases (exact company/tech keywords + semantic intent + skill overlap)
-RETRIEVAL_CASES = [
-    {"query": "Elip LLM agent tool use", "expected_company": "Elip", "expected_role": "AI / LLM Engineer", "skills": ["Python", "LLMs", "FastAPI"]},
-    {"query": "Sarvam AI voice LLM engineering", "expected_company": "Sarvam AI", "expected_role": "AI / LLM Engineer", "skills": ["Python", "LLMs", "Pydantic"]},
-    {"query": "Composio tool-calling AI agents", "expected_company": "Composio", "expected_role": "AI / LLM Engineer", "skills": ["Python", "Tool Use", "FastAPI"]},
-    {"query": "Krutrim computer vision PyTorch OCR", "expected_company": "Krutrim", "expected_role": "Computer Vision & ML Engineer", "skills": ["PyTorch", "OCR", "OpenCV"]},
-    {"query": "Hasura PostgreSQL GraphQL backend", "expected_company": "Hasura", "expected_role": "Backend Software Engineer", "skills": ["PostgreSQL", "SQL", "Python"]},
-    {"query": "Razorpay Redis backend microservices", "expected_company": "Razorpay", "expected_role": "Backend Software Engineer", "skills": ["Redis", "PostgreSQL", "Docker"]},
-    {"query": "Postman REST APIs full stack Node.js", "expected_company": "Postman", "expected_role": "Full-Stack Software Engineer", "skills": ["Node.js", "React", "REST APIs"]},
-    {"query": "Zepto distributed systems gRPC Kubernetes", "expected_company": "Zepto", "expected_role": "Distributed Systems Engineer", "skills": ["gRPC", "Docker", "Kubernetes"]},
-    {"query": "Swiggy hybrid semantic search pgvector ranking", "expected_company": "Swiggy", "expected_role": "Search & Recommendations Engineer", "skills": ["pgvector", "Embeddings", "Ranking"]},
-    {"query": "Groww Kafka Airflow ETL data pipeline", "expected_company": "Groww", "expected_role": "Data & Platform Engineer", "skills": ["Kafka", "Airflow", "SQL"]},
-    {"query": "CRED React TypeScript MongoDB", "expected_company": "CRED", "expected_role": "Full-Stack Software Engineer", "skills": ["React", "TypeScript", "MongoDB"]},
-    {"query": "Atlassian fault-tolerant gRPC storage", "expected_company": "Atlassian", "expected_role": "Distributed Systems Engineer", "skills": ["gRPC", "Go", "Linux"]},
-    {"query": "BrowserStack Vision Transformers Hugging Face", "expected_company": "BrowserStack", "expected_role": "Computer Vision & ML Engineer", "skills": ["Vision Transformers", "Hugging Face", "PyTorch"]},
-    {"query": "Neysa pgvector BM25 Reciprocal Rank Fusion", "expected_company": "Neysa", "expected_role": "Search & Recommendations Engineer", "skills": ["pgvector", "Elasticsearch", "Python"]},
-    {"query": "Sprinto AWS Airflow PostgreSQL analytics", "expected_company": "Sprinto", "expected_role": "Data & Platform Engineer", "skills": ["AWS", "Airflow", "PostgreSQL"]},
-    {"query": "remote Python FastAPI pgvector LLM internship", "work_mode": "remote", "role_type": "internship", "expected_role": "AI / LLM Engineer", "skills": ["Python", "FastAPI", "pgvector"]},
-    {"query": "remote distributed systems gRPC Go", "work_mode": "remote", "expected_role": "Distributed Systems Engineer", "skills": ["gRPC", "Go", "Docker"]},
-    {"query": "Bengaluru full stack React Node.js Express", "location": "Bengaluru", "expected_role": "Full-Stack Software Engineer", "skills": ["React", "Node.js", "Express.js"]},
-    {"query": "Gurugram backend PostgreSQL Redis SQL", "location": "Gurugram", "expected_role": "Backend Software Engineer", "skills": ["PostgreSQL", "Redis", "SQL"]},
-    {"query": "Hyderabad computer vision OpenCV OCR", "location": "Hyderabad", "expected_role": "Computer Vision & ML Engineer", "skills": ["OpenCV", "OCR", "PyTorch"]},
-    {"query": "high paying search recommendations Elasticsearch", "min_stipend": 60000, "expected_role": "Search & Recommendations Engineer", "skills": ["Elasticsearch", "Ranking", "pgvector"]},
-    {"query": "new grad data engineering Kafka AWS", "role_type": "full_time", "expected_role": "Data & Platform Engineer", "skills": ["Kafka", "AWS", "SQL"]},
-    {"query": "internship Prompt Engineering Pydantic structured outputs", "role_type": "internship", "expected_role": "AI / LLM Engineer", "skills": ["Prompt Engineering", "Pydantic", "LLMs"]},
-    {"query": "Bengaluru backend internship Docker FastAPI", "location": "Bengaluru", "role_type": "internship", "expected_role": "Backend Software Engineer", "skills": ["Docker", "FastAPI", "PostgreSQL"]},
-    {"query": "remote computer vision Vision Transformers", "work_mode": "remote", "expected_role": "Computer Vision & ML Engineer", "skills": ["Vision Transformers", "PyTorch", "Docker"]},
-]
+DEFAULT_CASES_PATH = Path("evals/test_cases.json")
 
-# 10 End-to-End Agent Test Cases
-AGENT_CASES = [
-    {"message": "I know Python, FastAPI, and pgvector. Find me remote AI internships paying at least 50000.", "expected_tools": ["update_user_profile", "search_jobs"]},
-    {"message": "Find me backend engineering roles in Bengaluru using PostgreSQL and Redis.", "expected_tools": ["search_jobs"]},
-    {"message": "I'm skilled in React, Node.js, and MongoDB. Show me full-stack internships.", "expected_tools": ["update_user_profile", "search_jobs"]},
-    {"message": "Are there any distributed systems jobs working with gRPC and Docker?", "expected_tools": ["search_jobs"]},
-    {"message": "My skills are PyTorch, OpenCV, and OCR. I prefer remote computer vision roles.", "expected_tools": ["update_user_profile", "search_jobs"]},
-    {"message": "Show me search and recommendations roles paying over 75000.", "expected_tools": ["search_jobs"]},
-    {"message": "I want full-time data engineering roles with Kafka and SQL.", "expected_tools": ["search_jobs"]},
-    {"message": "Remember that I prefer Gurugram and know Python and SQL. Any backend roles?", "expected_tools": ["update_user_profile", "search_jobs"]},
-    {"message": "Find me LLM engineer roles at Elip or Sarvam AI.", "expected_tools": ["search_jobs"]},
-    {"message": "I know Go, Kubernetes, and Linux. Find me remote distributed systems roles.", "expected_tools": ["update_user_profile", "search_jobs"]},
-]
+
+def load_test_cases(cases_path: Path = DEFAULT_CASES_PATH) -> tuple[list[dict], list[dict]]:
+    data = json.loads(cases_path.read_text(encoding="utf-8"))
+    retrieval_cases = data.get("retrieval_cases", [])
+    agent_cases = data.get("agent_cases", [])
+    if not retrieval_cases or not agent_cases:
+        raise ValueError(f"{cases_path} must contain non-empty 'retrieval_cases' and 'agent_cases' lists.")
+    return retrieval_cases, agent_cases
 
 
 class JudgeScore(BaseModel):
@@ -65,14 +33,17 @@ def is_relevant(job: dict, case: dict) -> bool:
     return role_match
 
 
-def eval_retrieval(skill_boost_weight: float = DEFAULT_SKILL_BOOST_WEIGHT) -> dict:
-    print(f"Running Retrieval Benchmark ({len(RETRIEVAL_CASES)} queries: vector_only vs hybrid, skill_boost={skill_boost_weight})...")
+def eval_retrieval(
+    retrieval_cases: list[dict],
+    skill_boost_weight: float = DEFAULT_SKILL_BOOST_WEIGHT,
+) -> dict:
+    print(f"Running Retrieval Benchmark ({len(retrieval_cases)} queries: vector_only vs hybrid, skill_boost={skill_boost_weight})...")
     metrics = {
         "vector_only": {"hits": 0, "p5_sum": 0.0, "mrr_sum": 0.0},
         "hybrid": {"hits": 0, "p5_sum": 0.0, "mrr_sum": 0.0},
     }
 
-    for i, case in enumerate(RETRIEVAL_CASES, 1):
+    for i, case in enumerate(retrieval_cases, 1):
         for mode in ("vector_only", "hybrid"):
             results = search_jobs(
                 query=case["query"],
@@ -94,9 +65,9 @@ def eval_retrieval(skill_boost_weight: float = DEFAULT_SKILL_BOOST_WEIGHT) -> di
 
         time.sleep(0.5)  # Gentle pacing for embedding free tier
         if i % 5 == 0:
-            print(f"  Completed {i}/{len(RETRIEVAL_CASES)} retrieval queries...")
+            print(f"  Completed {i}/{len(retrieval_cases)} retrieval queries...")
 
-    n = len(RETRIEVAL_CASES)
+    n = len(retrieval_cases)
     summary = {}
     for mode in ("vector_only", "hybrid"):
         summary[mode] = {
@@ -130,8 +101,8 @@ def judge_grounding(user_msg: str, agent_resp_dict: dict) -> int:
     return JudgeScore.model_validate_json(resp.text).grounding_score
 
 
-def eval_agent(pace_seconds: float = 6.0) -> dict:
-    print(f"\nRunning Agent E2E Benchmark ({len(AGENT_CASES)} queries)...")
+def eval_agent(agent_cases: list[dict], pace_seconds: float = 6.0) -> dict:
+    print(f"\nRunning Agent E2E Benchmark ({len(agent_cases)} queries)...")
     valid_json = 0
     tool_hits = 0
     grounded_ids = 0
@@ -143,7 +114,7 @@ def eval_agent(pace_seconds: float = 6.0) -> dict:
             cur.execute("SELECT id FROM jobs WHERE is_active = TRUE;")
             valid_db_ids = {r["id"] for r in cur.fetchall()}
 
-    for i, case in enumerate(AGENT_CASES, 1):
+    for i, case in enumerate(agent_cases, 1):
         try:
             out = run_agent_turn(user_message=case["message"])
             valid_json += 1
@@ -158,14 +129,14 @@ def eval_agent(pace_seconds: float = 6.0) -> dict:
 
             score = judge_grounding(case["message"], out["response"].model_dump())
             judge_scores.append(score)
-            print(f"  [{i}/{len(AGENT_CASES)}] tools={list(called_tools)} | recs={len(recs)} | judge={score}/5")
+            print(f"  [{i}/{len(agent_cases)}] tools={list(called_tools)} | recs={len(recs)} | judge={score}/5")
         except Exception as e:
             errors.append({"case_index": i, "message": case["message"], "error": str(e)})
-            print(f"  [{i}/{len(AGENT_CASES)}] ERROR: {e}")
+            print(f"  [{i}/{len(agent_cases)}] ERROR: {e}")
 
         time.sleep(pace_seconds)  # Stay safely within free-tier RPM
 
-    n = len(AGENT_CASES)
+    n = len(agent_cases)
     return {
         "total_cases": n,
         "completed_cases": valid_json,
@@ -200,10 +171,13 @@ def print_summary(ret: Optional[dict], ag: Optional[dict]):
 def main():
     parser = argparse.ArgumentParser(description="Run RoleMatch retrieval and agent evaluations.")
     parser.add_argument("--mode", choices=("all", "retrieval", "agent"), default="all")
+    parser.add_argument("--cases", default=str(DEFAULT_CASES_PATH), help="Path to JSON evaluation cases.")
     parser.add_argument("--skill-boost", type=float, default=DEFAULT_SKILL_BOOST_WEIGHT)
     parser.add_argument("--pace", type=float, default=6.0, help="Seconds to sleep between agent cases.")
     parser.add_argument("--output", default="evals/results.json")
     args = parser.parse_args()
+
+    retrieval_cases, agent_cases = load_test_cases(Path(args.cases))
 
     out_path = Path(args.output)
     report = {}
@@ -213,8 +187,8 @@ def main():
         except json.JSONDecodeError:
             report = {}
 
-    ret = eval_retrieval(skill_boost_weight=args.skill_boost) if args.mode in ("all", "retrieval") else None
-    ag = eval_agent(pace_seconds=args.pace) if args.mode in ("all", "agent") else None
+    ret = eval_retrieval(retrieval_cases, skill_boost_weight=args.skill_boost) if args.mode in ("all", "retrieval") else None
+    ag = eval_agent(agent_cases, pace_seconds=args.pace) if args.mode in ("all", "agent") else None
 
     if ret is not None:
         report["retrieval"] = ret

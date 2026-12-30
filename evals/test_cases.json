@@ -1,0 +1,41 @@
+{
+  "retrieval_cases": [
+    {"query": "Elip LLM agent tool use", "expected_company": "Elip", "expected_role": "AI / LLM Engineer", "skills": ["Python", "LLMs", "FastAPI"]},
+    {"query": "Sarvam AI voice LLM engineering", "expected_company": "Sarvam AI", "expected_role": "AI / LLM Engineer", "skills": ["Python", "LLMs", "Pydantic"]},
+    {"query": "Composio tool-calling AI agents", "expected_company": "Composio", "expected_role": "AI / LLM Engineer", "skills": ["Python", "Tool Use", "FastAPI"]},
+    {"query": "Krutrim computer vision PyTorch OCR", "expected_company": "Krutrim", "expected_role": "Computer Vision & ML Engineer", "skills": ["PyTorch", "OCR", "OpenCV"]},
+    {"query": "Hasura PostgreSQL GraphQL backend", "expected_company": "Hasura", "expected_role": "Backend Software Engineer", "skills": ["PostgreSQL", "SQL", "Python"]},
+    {"query": "Razorpay Redis backend microservices", "expected_company": "Razorpay", "expected_role": "Backend Software Engineer", "skills": ["Redis", "PostgreSQL", "Docker"]},
+    {"query": "Postman REST APIs full stack Node.js", "expected_company": "Postman", "expected_role": "Full-Stack Software Engineer", "skills": ["Node.js", "React", "REST APIs"]},
+    {"query": "Zepto distributed systems gRPC Kubernetes", "expected_company": "Zepto", "expected_role": "Distributed Systems Engineer", "skills": ["gRPC", "Docker", "Kubernetes"]},
+    {"query": "Swiggy hybrid semantic search pgvector ranking", "expected_company": "Swiggy", "expected_role": "Search & Recommendations Engineer", "skills": ["pgvector", "Embeddings", "Ranking"]},
+    {"query": "Groww Kafka Airflow ETL data pipeline", "expected_company": "Groww", "expected_role": "Data & Platform Engineer", "skills": ["Kafka", "Airflow", "SQL"]},
+    {"query": "CRED React TypeScript MongoDB", "expected_company": "CRED", "expected_role": "Full-Stack Software Engineer", "skills": ["React", "TypeScript", "MongoDB"]},
+    {"query": "Atlassian fault-tolerant gRPC storage", "expected_company": "Atlassian", "expected_role": "Distributed Systems Engineer", "skills": ["gRPC", "Go", "Linux"]},
+    {"query": "BrowserStack Vision Transformers Hugging Face", "expected_company": "BrowserStack", "expected_role": "Computer Vision & ML Engineer", "skills": ["Vision Transformers", "Hugging Face", "PyTorch"]},
+    {"query": "Neysa pgvector BM25 Reciprocal Rank Fusion", "expected_company": "Neysa", "expected_role": "Search & Recommendations Engineer", "skills": ["pgvector", "Elasticsearch", "Python"]},
+    {"query": "Sprinto AWS Airflow PostgreSQL analytics", "expected_company": "Sprinto", "expected_role": "Data & Platform Engineer", "skills": ["AWS", "Airflow", "PostgreSQL"]},
+    {"query": "remote Python FastAPI pgvector LLM internship", "work_mode": "remote", "role_type": "internship", "expected_role": "AI / LLM Engineer", "skills": ["Python", "FastAPI", "pgvector"]},
+    {"query": "remote distributed systems gRPC Go", "work_mode": "remote", "expected_role": "Distributed Systems Engineer", "skills": ["gRPC", "Go", "Docker"]},
+    {"query": "Bengaluru full stack React Node.js Express", "location": "Bengaluru", "expected_role": "Full-Stack Software Engineer", "skills": ["React", "Node.js", "Express.js"]},
+    {"query": "Gurugram backend PostgreSQL Redis SQL", "location": "Gurugram", "expected_role": "Backend Software Engineer", "skills": ["PostgreSQL", "Redis", "SQL"]},
+    {"query": "Hyderabad computer vision OpenCV OCR", "location": "Hyderabad", "expected_role": "Computer Vision & ML Engineer", "skills": ["OpenCV", "OCR", "PyTorch"]},
+    {"query": "high paying search recommendations Elasticsearch", "min_stipend": 60000, "expected_role": "Search & Recommendations Engineer", "skills": ["Elasticsearch", "Ranking", "pgvector"]},
+    {"query": "new grad data engineering Kafka AWS", "role_type": "full_time", "expected_role": "Data & Platform Engineer", "skills": ["Kafka", "AWS", "SQL"]},
+    {"query": "internship Prompt Engineering Pydantic structured outputs", "role_type": "internship", "expected_role": "AI / LLM Engineer", "skills": ["Prompt Engineering", "Pydantic", "LLMs"]},
+    {"query": "Bengaluru backend internship Docker FastAPI", "location": "Bengaluru", "role_type": "internship", "expected_role": "Backend Software Engineer", "skills": ["Docker", "FastAPI", "PostgreSQL"]},
+    {"query": "remote computer vision Vision Transformers", "work_mode": "remote", "expected_role": "Computer Vision & ML Engineer", "skills": ["Vision Transformers", "PyTorch", "Docker"]}
+  ],
+  "agent_cases": [
+    {"message": "I know Python, FastAPI, and pgvector. Find me remote AI internships paying at least 50000.", "expected_tools": ["update_user_profile", "search_jobs"]},
+    {"message": "Find me backend engineering roles in Bengaluru using PostgreSQL and Redis.", "expected_tools": ["search_jobs"]},
+    {"message": "I'm skilled in React, Node.js, and MongoDB. Show me full-stack internships.", "expected_tools": ["update_user_profile", "search_jobs"]},
+    {"message": "Are there any distributed systems jobs working with gRPC and Docker?", "expected_tools": ["search_jobs"]},
+    {"message": "My skills are PyTorch, OpenCV, and OCR. I prefer remote computer vision roles.", "expected_tools": ["update_user_profile", "search_jobs"]},
+    {"message": "Show me search and recommendations roles paying over 75000.", "expected_tools": ["search_jobs"]},
+    {"message": "I want full-time data engineering roles with Kafka and SQL.", "expected_tools": ["search_jobs"]},
+    {"message": "Remember that I prefer Gurugram and know Python and SQL. Any backend roles?", "expected_tools": ["update_user_profile", "search_jobs"]},
+    {"message": "Find me LLM engineer roles at Elip or Sarvam AI.", "expected_tools": ["search_jobs"]},
+    {"message": "I know Go, Kubernetes, and Linux. Find me remote distributed systems roles.", "expected_tools": ["update_user_profile", "search_jobs"]}
+  ]
+}
